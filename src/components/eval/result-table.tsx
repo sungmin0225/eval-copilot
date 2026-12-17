@@ -7,6 +7,7 @@
  * 필요한 환경변수: 없음
  */
 
+import { Fragment } from "react";
 import { TYPE_LABEL, DIFFICULTY_LABEL } from "@/lib/labels";
 import { VerdictBadge } from "@/components/verdict-badge";
 import type { EvalRow } from "@/lib/types";
@@ -147,9 +148,8 @@ export function ResultTable({
             {rows.map((row) => {
               const open = Boolean(expanded[row.testCaseId]);
               return (
-                <>
+                <Fragment key={row.testCaseId}>
                   <tr
-                    key={row.testCaseId}
                     className="cursor-pointer"
                     onClick={() => onToggle(row.testCaseId)}
                   >
@@ -168,13 +168,13 @@ export function ResultTable({
                     <td className="text-right text-[11.5px] text-[#7dd3fc]">{open ? "접기" : "펼치기"}</td>
                   </tr>
                   {open ? (
-                    <tr key={`${row.testCaseId}-detail`}>
+                    <tr>
                       <td colSpan={7} className="p-0">
                         <Detail row={row} />
                       </td>
                     </tr>
                   ) : null}
-                </>
+                </Fragment>
               );
             })}
           </tbody>
