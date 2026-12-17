@@ -1,0 +1,367 @@
+/*
+ * 이 파일이 하는 일
+ * 앱 전체의 색, 글꼴, 배경, 공통 카드와 버튼, 표 모양을 정의합니다.
+ * 블랙과 스카이블루 두 축의 다크 테마입니다. 배경은 아주 어두운 남색 계열이고
+ * 강조는 스카이블루, 통과는 초록, 부분 통과는 호박색, 실패는 짙은 적색으로 구분합니다.
+ * 색만으로 상태를 구분하지 않도록 모든 배지에는 텍스트 라벨을 함께 씁니다.
+ * 필요한 환경변수: 없음
+ */
+
+@import "tailwindcss";
+
+@theme {
+  --font-sans:
+    "Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont,
+    "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --font-mono:
+    "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --color-canvas: #0b0d11;
+  --color-canvas-2: #0e1117;
+  --color-surface: #111827;
+  --color-surface-2: #151d2b;
+  --color-line: #223044;
+  --color-ink: #e5e7eb;
+  --color-ink-2: #cbd5e1;
+  --color-muted: #94a3b8;
+  --color-sky: #38bdf8;
+  --color-sky-deep: #0ea5e9;
+  --color-brand: #2563eb;
+  --color-pass: #16a34a;
+  --color-partial: #d97706;
+  --color-fail: #991b1b;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--color-ink);
+  background-color: #0b0d11;
+  background-image:
+    radial-gradient(52% 40% at 12% -8%, rgba(37, 99, 235, 0.22), transparent 70%),
+    radial-gradient(46% 38% at 92% -4%, rgba(56, 189, 248, 0.16), transparent 68%),
+    radial-gradient(60% 50% at 50% 108%, rgba(14, 165, 233, 0.1), transparent 72%),
+    linear-gradient(160deg, #0b0d11 0%, #0c1017 45%, #0a0e15 100%);
+  background-attachment: fixed;
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: rgba(56, 189, 248, 0.3);
+  color: #e0f2fe;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.75);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 공통 조각 */
+
+.card {
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(21, 29, 43, 0.92) 0%, rgba(15, 21, 32, 0.94) 100%);
+  box-shadow: 0 18px 40px rgba(2, 6, 23, 0.45);
+}
+
+.card-flat {
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 12px;
+  background: rgba(17, 24, 39, 0.6);
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7c8ba1;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.6);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: rgba(51, 65, 85, 0.7);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  border-color: transparent;
+  background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+  color: #04121c;
+  box-shadow: 0 8px 20px rgba(14, 165, 233, 0.25);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #cbd5e1;
+}
+
+.field {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(9, 13, 20, 0.7);
+  color: #e5e7eb;
+  font-size: 13px;
+}
+
+.field:disabled {
+  opacity: 0.5;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #b6c2d2;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 140ms ease;
+}
+
+.pill:hover {
+  color: #e5e7eb;
+  border-color: rgba(148, 163, 184, 0.4);
+}
+
+.pill-active {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.badge-sky {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+
+.badge-pass {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: rgba(34, 197, 94, 0.38);
+  color: #86efac;
+}
+
+.badge-partial {
+  background: rgba(217, 119, 6, 0.16);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fcd34d;
+}
+
+.badge-fail {
+  background: rgba(153, 27, 27, 0.3);
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fca5a5;
+}
+
+.badge-muted {
+  background: rgba(148, 163, 184, 0.1);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #cbd5e1;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.1);
+  color: #7dd3fc;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  vertical-align: baseline;
+  transition: all 120ms ease;
+}
+
+.chip:hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.7);
+}
+
+.bar-track {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+}
+
+.bar-fill-partial {
+  background: linear-gradient(90deg, #b45309, #f59e0b);
+}
+
+.bar-fill-fail {
+  background: linear-gradient(90deg, #7f1d1d, #ef4444);
+}
+
+.quote {
+  border-left: 2px solid rgba(56, 189, 248, 0.45);
+  padding-left: 14px;
+}
+
+.source-item {
+  border-left: 2px solid transparent;
+  padding: 10px 12px;
+  border-radius: 0 8px 8px 0;
+  transition: background 200ms ease, border-color 200ms ease;
+}
+
+.source-item-cited {
+  border-left-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.07);
+}
+
+.source-flash {
+  animation: flash 1.4s ease;
+}
+
+@keyframes flash {
+  0% {
+    background: rgba(56, 189, 248, 0.3);
+  }
+  100% {
+    background: rgba(56, 189, 248, 0.07);
+  }
+}
+
+.table-base {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.table-base thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #101825;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  color: #8fa0b5;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: left;
+  padding: 9px 10px;
+  white-space: nowrap;
+}
+
+.table-base tbody td {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  padding: 9px 10px;
+  vertical-align: top;
+  color: #d8e0ea;
+}
+
+.table-base tbody tr:hover {
+  background: rgba(56, 189, 248, 0.04);
+}
+
+.link-quiet {
+  color: #7dd3fc;
+  text-decoration: underline;
+  text-decoration-color: rgba(125, 211, 252, 0.35);
+  text-underline-offset: 3px;
+}
+
+.link-quiet:hover {
+  text-decoration-color: rgba(125, 211, 252, 0.9);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.fade-in {
+  animation: fade 240ms ease;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
