@@ -5,8 +5,8 @@
  */
 
 import { LabClient } from "@/components/lab/lab-client";
-import { hasGeminiKey } from "@/lib/config";
+import { MODEL_OPTIONS, hasGeminiKey } from "@/lib/config";
 
 export default function LabPage() {
-  return <LabClient liveAvailable={hasGeminiKey()} />;
+  return <LabClient liveAvailable={hasGeminiKey()} modelOptions={MODEL_OPTIONS} />;
 }

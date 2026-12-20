@@ -8,15 +8,20 @@
 import type { AskConfig, PromptVersion, RunMode } from "./types";
 
 export const MODELS = {
-  flash: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-  lite: process.env.GEMINI_MODEL_LITE || "gemini-2.5-flash-lite",
-  embed: process.env.GEMINI_EMBED_MODEL || "text-embedding-004",
+  flash: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+  lite: process.env.GEMINI_MODEL_LITE || "gemini-3.1-flash-lite",
+  embed: process.env.GEMINI_EMBED_MODEL || "gemini-embedding-001",
 } as const;
 
-export const MODEL_OPTIONS = [
-  { value: MODELS.flash, label: "gemini-2.5-flash" },
-  { value: MODELS.lite, label: "gemini-2.5-flash-lite" },
-];
+/** A/B 실험실의 모델 선택지입니다. 선택지 이름은 실제로 호출되는 모델 ID와 같습니다. */
+export const MODEL_OPTIONS: { value: string; label: string }[] = Array.from(
+  new Map(
+    [
+      { value: MODELS.flash, label: MODELS.flash },
+      { value: MODELS.lite, label: MODELS.lite },
+    ].map((option) => [option.value, option]),
+  ).values(),
+);
 
 export const PROMPT_OPTIONS: { value: PromptVersion; label: string }[] = [
   { value: "v1", label: "v1 간결 지시" },

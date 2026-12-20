@@ -1,16 +1,26 @@
 /**
  * 이 파일이 하는 일
  * Gemini 임베딩으로 규정 문단과 질문의 의미 유사도를 계산합니다. Live 모드에서만 쓰입니다.
- * 규정 문단 임베딩은 서버 프로세스 안에서 한 번만 계산해 캐시합니다.
+ * 규정 문단 임베딩은 data/paragraph-embeddings.json에 미리 계산해 둔 값을 먼저 쓰고,
+ * 파일이 없거나 다른 모델로 만든 값이면 서버 프로세스 안에서 한 번만 계산해 캐시합니다.
  * 키가 없거나 호출이 실패하면 호출한 쪽에서 어휘 검색으로 되돌립니다.
  * 필요한 환경변수: GEMINI_API_KEY, GEMINI_EMBED_MODEL
  */
 
 import { GoogleGenAI } from "@google/genai";
+import precomputedRaw from "../../data/paragraph-embeddings.json";
 import { MODELS } from "./config";
 import { paragraphs } from "./dataset";
 import type { RetrievedDoc } from "./types";
 
+interface PrecomputedEmbeddings {
+  model: string;
+  dimensions: number;
+  paragraphCount: number;
+  vectors: Record<string, number[]>;
+}
+
+const precomputed = precomputedRaw as unknown as PrecomputedEmbeddings;
 const embeddingCache = new Map<string, number[]>();
 let client: GoogleGenAI | null = null;
 
@@ -34,6 +44,13 @@ async function embed(texts: string[]): Promise<number[][]> {
 }
 
 async function ensureParagraphEmbeddings(): Promise<void> {
+  if (precomputed.model === MODELS.embed) {
+    for (const paragraph of paragraphs) {
+      if (embeddingCache.has(paragraph.id)) continue;
+      const vector = precomputed.vectors[paragraph.id];
+      if (Array.isArray(vector) && vector.length > 0) embeddingCache.set(paragraph.id, vector);
+    }
+  }
   const missing = paragraphs.filter((paragraph) => !embeddingCache.has(paragraph.id));
   if (missing.length === 0) return;
   const vectors = await embed(missing.map((paragraph) => paragraph.text));

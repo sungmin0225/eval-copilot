@@ -9,21 +9,23 @@
 
 import type { AskConfig, PromptVersion } from "@/lib/types";
 
-const MODEL_OPTIONS = [
-  { value: "gemini-2.5-flash", label: "gemini-2.5-flash" },
-  { value: "gemini-2.5-flash-lite", label: "gemini-2.5-flash-lite" },
-];
+export interface ModelOption {
+  value: string;
+  label: string;
+}
 
 export function ConfigCard({
   title,
   tone,
   config,
+  modelOptions,
   onChange,
   disabled,
 }: {
   title: string;
   tone: "a" | "b";
   config: AskConfig;
+  modelOptions: ModelOption[];
   onChange: (next: AskConfig) => void;
   disabled: boolean;
 }) {
@@ -61,7 +63,7 @@ export function ConfigCard({
             disabled={disabled}
             onChange={(event) => onChange({ ...config, model: event.target.value })}
           >
-            {MODEL_OPTIONS.map((option) => (
+            {modelOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>

@@ -49,7 +49,7 @@
 | 구분 | 조건 | 검색 | 생성 | 특징 |
 | --- | --- | --- | --- | --- |
 | Mock | `GEMINI_API_KEY` 없음 | 조사와 어미를 뗀 어휘 검색(TF-IDF와 BM25 혼합 점수) | 규칙 기반 합성기(인용 발췌, 계산, 거부) | 키 없이 결정적으로 동작. 응답 시간은 합성 값 |
-| Live | `GEMINI_API_KEY` 있음 | `text-embedding-004` 임베딩 코사인 유사도 | `gemini-2.5-flash` JSON 스키마 출력 | 실패하면 Mock으로 자동 폴백하고 경고를 남김 |
+| Live | `GEMINI_API_KEY` 있음 | `gemini-embedding-001` 임베딩 코사인 유사도 | `gemini-3.5-flash-lite` JSON 스키마 출력 | 실패하면 Mock으로 자동 폴백하고 경고를 남김 |
 
 - 화면 상단 배지가 현재 모드를 항상 표시합니다(`MOCK MODE` 또는 `GEMINI LIVE`).
 - API 키는 서버 환경 변수에서만 읽습니다. 브라우저로 내보내지 않고, 응답이나 오류 메시지에도 포함하지 않습니다.
@@ -92,6 +92,7 @@ npm run dev                  # http://localhost:3000
 | `npm run typecheck` | 타입 검사 |
 | `npm test` | 단위 테스트 51개(node:test) |
 | `npm run eval:report` | 30문항을 v1, v2로 실행해 문항별 판정을 터미널에 출력 |
+| `node scripts/build-embeddings.mjs` | 규정 문단 임베딩을 미리 계산해 `data/paragraph-embeddings.json`에 저장 |
 | `node .test-build/scripts/eval-report.js --retrieval` | 질문별 검색 순위 확인 |
 
 ### 환경 변수
@@ -99,11 +100,22 @@ npm run dev                  # http://localhost:3000
 | 이름 | 필수 | 기본값 | 설명 |
 | --- | --- | --- | --- |
 | `GEMINI_API_KEY` | 아니오 | 없음 | 비어 있으면 Mock 모드. 값이 있으면 Live 모드 |
-| `GEMINI_MODEL` | 아니오 | `gemini-2.5-flash` | 생성 모델 |
-| `GEMINI_MODEL_LITE` | 아니오 | `gemini-2.5-flash-lite` | A/B 비교용 경량 모델 |
-| `GEMINI_EMBED_MODEL` | 아니오 | `text-embedding-004` | 검색 임베딩 모델 |
+| `GEMINI_MODEL` | 아니오 | `gemini-3.5-flash-lite` | 생성 모델 |
+| `GEMINI_MODEL_LITE` | 아니오 | `gemini-3.1-flash-lite` | A/B 비교용 경량 모델 |
+| `GEMINI_EMBED_MODEL` | 아니오 | `gemini-embedding-001` | 검색 임베딩 모델 |
 
 모델 ID는 시점에 따라 바뀔 수 있어 `src/lib/config.ts` 한 곳에서 관리합니다.
+A/B 실험실의 모델 선택지도 같은 값(`MODEL_OPTIONS`)을 서버에서 넘겨받아 씁니다.
+
+### 규정 문단 임베딩 미리 계산
+
+무료 티어 임베딩 쿼터(분당 100건)를 아끼려고, 규정 문단 51개의 임베딩을 `data/paragraph-embeddings.json`에 미리 계산해 둡니다.
+Live 검색은 이 파일을 먼저 읽고, 질문 1건만 임베딩하므로 콜드 스타트당 임베딩 요청이 51건에서 1건으로 줄어듭니다.
+문단이나 `GEMINI_EMBED_MODEL`을 바꾸면 아래 명령으로 다시 만드세요(모델 이름이 파일과 다르면 서버가 그때그때 계산합니다).
+
+```bash
+node scripts/build-embeddings.mjs
+```
 
 ## API
 
@@ -197,3 +209,5 @@ vercel --prod
 ```
 
 무료 티어 한도에 닿으면 문항이 `오류`로 표시되고 요약에 미실행 문항 수가 남습니다.
+무료 티어 API 키는 시점에 따라 `gemini-2.5-flash`나 `text-embedding-004`를 거부하고 `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-embedding-001`만 허용할 수 있습니다.
+Vercel 환경 변수에 `GEMINI_MODEL`, `GEMINI_MODEL_LITE`, `GEMINI_EMBED_MODEL`을 함께 넣어 주세요.

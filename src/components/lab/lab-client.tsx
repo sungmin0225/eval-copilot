@@ -9,7 +9,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useLocalStorageState } from "@/lib/use-local-storage";
-import { ConfigCard } from "./config-card";
+import { ConfigCard, type ModelOption } from "./config-card";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { diffRowsToCsv } from "@/lib/csv";
 import { downloadFile } from "@/lib/download";
@@ -29,21 +29,9 @@ interface ExperimentHistoryItem {
   changedCount: number;
 }
 
-const CONFIG_A: AskConfig = {
-  promptVersion: "v1",
-  model: "gemini-2.5-flash",
-  temperature: 0,
-  topK: 4,
-  mode: "auto",
-};
-
-const CONFIG_B: AskConfig = {
-  promptVersion: "v2",
-  model: "gemini-2.5-flash",
-  temperature: 0.2,
-  topK: 6,
-  mode: "auto",
-};
+function defaultConfig(promptVersion: "v1" | "v2", model: string, temperature: number, topK: number): AskConfig {
+  return { promptVersion, model, temperature, topK, mode: "auto" };
+}
 
 function metricCell(metric: MetricComparison) {
   const value = metric.unit === "ms" ? `${Math.round(metric.a)}ms` : `${(metric.a * 100).toFixed(1)}%`;
@@ -54,9 +42,16 @@ function metricCell(metric: MetricComparison) {
   return { a: value, b: valueB, delta };
 }
 
-export function LabClient({ liveAvailable }: { liveAvailable: boolean }) {
-  const [configA, setConfigA] = useState<AskConfig>(CONFIG_A);
-  const [configB, setConfigB] = useState<AskConfig>(CONFIG_B);
+export function LabClient({
+  liveAvailable,
+  modelOptions,
+}: {
+  liveAvailable: boolean;
+  modelOptions: ModelOption[];
+}) {
+  const primaryModel = modelOptions[0]?.value ?? "";
+  const [configA, setConfigA] = useState<AskConfig>(() => defaultConfig("v1", primaryModel, 0, 4));
+  const [configB, setConfigB] = useState<AskConfig>(() => defaultConfig("v2", primaryModel, 0.2, 6));
   const [result, setResult] = useState<CompareResult | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -115,8 +110,22 @@ export function LabClient({ liveAvailable }: { liveAvailable: boolean }) {
       </section>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <ConfigCard title="실험 A (기준선)" tone="a" config={configA} onChange={setConfigA} disabled={running} />
-        <ConfigCard title="실험 B (가설)" tone="b" config={configB} onChange={setConfigB} disabled={running} />
+        <ConfigCard
+          title="실험 A (기준선)"
+          tone="a"
+          config={configA}
+          modelOptions={modelOptions}
+          onChange={setConfigA}
+          disabled={running}
+        />
+        <ConfigCard
+          title="실험 B (가설)"
+          tone="b"
+          config={configB}
+          modelOptions={modelOptions}
+          onChange={setConfigB}
+          disabled={running}
+        />
       </div>
 
       <section className="flex flex-wrap items-center gap-2">
