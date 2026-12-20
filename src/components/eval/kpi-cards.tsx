@@ -7,7 +7,7 @@
  * 필요한 환경변수: 없음
  */
 
-import type { Summary } from "@/lib/types";
+import type { ActualMode, Summary } from "@/lib/types";
 
 export interface KpiDelta {
   accuracy: number;
@@ -31,8 +31,17 @@ function percent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-export function KpiCards({ summary, delta }: { summary: Summary; delta: KpiDelta | null }) {
+export function KpiCards({
+  summary,
+  delta,
+  mode,
+}: {
+  summary: Summary;
+  delta: KpiDelta | null;
+  mode: ActualMode | null;
+}) {
   const latencyDelta = delta ? summary.avgLatencyMs - delta.avgLatencyMs : null;
+  const latencyBasis = mode === "live" ? "LIVE 기준" : mode === "mock" ? "Mock 기준" : null;
   const specs: KpiSpec[] = [
     {
       key: "accuracy",
@@ -70,23 +79,23 @@ export function KpiCards({ summary, delta }: { summary: Summary; delta: KpiDelta
       target: "목표 4000ms 이하",
       value: `${summary.avgLatencyMs}ms`,
       met: summary.avgLatencyMs <= 4000,
-      note: `p95 ${summary.p95LatencyMs}ms, Mock 기준`,
+      note: latencyBasis ? `p95 ${summary.p95LatencyMs}ms, ${latencyBasis}` : `p95 ${summary.p95LatencyMs}ms`,
       delta: latencyDelta === null ? null : `${latencyDelta >= 0 ? "+" : ""}${Math.round(latencyDelta)}ms`,
       deltaGood: latencyDelta === null ? null : latencyDelta <= 0,
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
       {specs.map((spec) => (
-        <section key={spec.key} className="card p-4">
+        <section key={spec.key} className="card p-3 sm:p-4">
           <div className="flex items-center justify-between">
             <p className="section-label">{spec.label}</p>
             <span className={`badge ${spec.met ? "badge-pass" : "badge-fail"}`}>
               {spec.met ? "목표 달성" : "목표 미달"}
             </span>
           </div>
-          <p className={`tnum mt-2 text-[26px] font-bold leading-none ${spec.met ? "text-[#e8f7ee]" : "text-[#fecaca]"}`}>
+          <p className={`tnum mt-2 text-[21px] font-bold leading-none sm:text-[26px] ${spec.met ? "text-[#e8f7ee]" : "text-[#fecaca]"}`}>
             {spec.value}
           </p>
           <div className="mt-1.5 flex items-center gap-2">

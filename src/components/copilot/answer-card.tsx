@@ -115,8 +115,8 @@ export function AnswerCard({
             </div>
 
             {nearMissParagraph ? (
-              <details className="mt-3 rounded-lg border border-[rgba(148,163,184,0.18)] bg-[rgba(9,13,20,0.5)] px-3 py-2">
-                <summary className="cursor-pointer text-[12px] font-semibold text-[#cbd5e1]">
+              <details className="mt-3 rounded-lg border border-[rgba(148,163,184,0.18)] bg-[rgba(9,13,20,0.5)] px-3 py-1 sm:py-2">
+                <summary className="flex min-h-[44px] cursor-pointer items-center text-[12px] font-semibold text-[#cbd5e1] sm:min-h-0 sm:py-1">
                   참고 조항 접기 펼치기 (정답 근거가 아닙니다)
                 </summary>
                 <div className="mt-2 text-[12.5px] leading-relaxed text-[#a9b6c7]">

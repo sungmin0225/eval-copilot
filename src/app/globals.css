@@ -358,6 +358,34 @@ body {
   }
 }
 
+/* 모바일 터치 타깃 확대: 알약 탭·버튼·선택 상자·인용 칩 */
+@media (max-width: 639px) {
+  .btn {
+    height: auto;
+    min-height: 44px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .field {
+    height: auto;
+    min-height: 44px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .pill {
+    height: auto;
+    min-height: 44px;
+    padding: 0 14px;
+  }
+
+  .chip {
+    min-height: 40px;
+    padding: 8px 10px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

@@ -149,7 +149,7 @@ export function CopilotClient({
             <button
               key={sample.id}
               type="button"
-              className="pill h-[28px] text-[12px]"
+              className="pill"
               onClick={() => {
                 setQuestion(sample.question);
                 void ask(sample.question);
@@ -224,7 +224,7 @@ export function CopilotClient({
                   <li key={item}>
                     <button
                       type="button"
-                      className="text-left text-[12.5px] text-[#9fb0c4] hover:text-[#7dd3fc]"
+                      className="flex min-h-[44px] w-full items-center rounded-md px-2 py-2 text-left text-[12.5px] text-[#9fb0c4] hover:bg-[rgba(56,189,248,0.06)] hover:text-[#7dd3fc] sm:min-h-0 sm:px-0 sm:py-0 sm:hover:bg-transparent"
                       onClick={() => {
                         setQuestion(item);
                         void ask(item);

@@ -4,6 +4,7 @@
  * 이 파일이 하는 일
  * 화면 ② Eval 대시보드입니다. 30문항을 5문항씩 나눠 실행하며 진행 상황을 보여 주고, KPI와 문항별 결과를 그립니다.
  * 실행 이력은 브라우저 저장소에 최근 5건만 남기고, 이전 실행 대비 변화와 CSV 내보내기를 제공합니다.
+ * 중간에 오류(429 등)로 끊긴 실행은 완료 이력에 저장하지 않고 "다시 시도"로 남은 문항부터 이어 실행합니다.
  * 필요한 환경변수: 없음
  */
 
@@ -15,11 +16,27 @@ import { byType, summarize } from "@/lib/eval/metrics";
 import { evalRowsToCsv } from "@/lib/csv";
 import { downloadFile } from "@/lib/download";
 import { TYPE_LABEL, VERDICT_LABEL } from "@/lib/labels";
-import type { AskConfig, EvalRow, EvalRun, TestType, Verdict } from "@/lib/types";
+import type { ActualMode, AskConfig, EvalRow, EvalRun, TestType, Verdict } from "@/lib/types";
 
 const RUNS_KEY = "eval-copilot.runs.v1";
 const EMPTY_RUNS: EvalRun[] = [];
 const BATCH = 5;
+
+/** 진행 중이거나 오류로 멈춘 실행입니다. 모든 문항이 끝나기 전에는 이력(history)에 저장하지 않습니다. */
+interface Attempt {
+  runId: string;
+  startedAt: string;
+  startedMs: number;
+  config: AskConfig;
+  mode: ActualMode | null;
+  rows: EvalRow[];
+}
+
+function newRunId(): string {
+  const stamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+  const suffix = Math.random().toString(36).slice(2, 6);
+  return `run_${stamp}_${suffix}`;
+}
 
 const VERDICT_FILTERS: { value: "all" | Verdict; label: string }[] = [
   { value: "all", label: "전체" },
@@ -44,7 +61,7 @@ export function EvalClient({
   liveAvailable: boolean;
 }) {
   const [config, setConfig] = useState<AskConfig>(defaultConfig);
-  const [liveRows, setLiveRows] = useState<EvalRow[]>([]);
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: testCaseIds.length });
   const [error, setError] = useState<string | null>(null);
@@ -57,66 +74,107 @@ export function EvalClient({
   const storedRun = selectedRunId
     ? history.find((item) => item.runId === selectedRunId) ?? null
     : history[0] ?? null;
-  const activeRun = running ? null : storedRun;
+  const partial = !running && attempt !== null ? attempt : null;
+  const showingAttempt = running || partial !== null;
+  const activeRun = showingAttempt ? null : storedRun;
   const rows = useMemo(
-    () => (running ? liveRows : storedRun?.rows ?? []),
-    [liveRows, running, storedRun],
+    () => (showingAttempt ? attempt?.rows ?? [] : storedRun?.rows ?? []),
+    [attempt, showingAttempt, storedRun],
   );
   const storedIndex = storedRun ? history.findIndex((item) => item.runId === storedRun.runId) : -1;
   const delta: KpiDelta | null =
-    storedIndex >= 0 && history[storedIndex + 1] ? history[storedIndex + 1].summary : null;
+    !showingAttempt && storedIndex >= 0 && history[storedIndex + 1]
+      ? history[storedIndex + 1].summary
+      : null;
+  const activeMode: ActualMode | null = showingAttempt ? attempt?.mode ?? null : storedRun?.mode ?? null;
 
-  const run = useCallback(async () => {
-    setRunning(true);
-    setError(null);
-    setLiveRows([]);
-    setExpanded({});
-    setProgress({ done: 0, total: testCaseIds.length });
-    const startedAt = new Date().toISOString();
-    const startedMs = Date.now();
-    const collected: EvalRow[] = [];
+  const updateConfig = useCallback(
+    (patch: Partial<AskConfig>) => {
+      if (running) return;
+      setConfig((current) => ({ ...current, ...patch }));
+      if (attempt) {
+        // 설정을 바꾸면 이전 설정으로 받은 미완료 결과는 버리고 새 실행으로 이어 갑니다.
+        setAttempt(null);
+        setError(null);
+        setProgress({ done: 0, total: testCaseIds.length });
+      }
+    },
+    [attempt, running, testCaseIds.length],
+  );
 
-    try {
-      for (let index = 0; index < testCaseIds.length; index += BATCH) {
-        const chunk = testCaseIds.slice(index, index + BATCH);
-        const response = await fetch("/api/eval/run", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ testCaseIds: chunk, config }),
-        });
-        const payload = (await response.json()) as EvalRun | { error?: string };
-        if (!response.ok) {
-          throw new Error(("error" in payload && payload.error) || "일괄 평가에 실패했습니다.");
+  const run = useCallback(
+    async (resume = false) => {
+      if (running) return;
+      const base: Attempt =
+        resume && attempt
+          ? { ...attempt, rows: [...attempt.rows] }
+          : {
+              runId: newRunId(),
+              startedAt: new Date().toISOString(),
+              startedMs: Date.now(),
+              config,
+              mode: null,
+              rows: [],
+            };
+      setAttempt(base);
+      setRunning(true);
+      setError(null);
+      setExpanded({});
+      setProgress({ done: base.rows.length, total: testCaseIds.length });
+      const collected: EvalRow[] = [...base.rows];
+      const doneIds = new Set(collected.map((row) => row.testCaseId));
+      const remaining = testCaseIds.filter((id) => !doneIds.has(id));
+      let mode: ActualMode | null = base.mode;
+
+      try {
+        for (let index = 0; index < remaining.length; index += BATCH) {
+          const chunk = remaining.slice(index, index + BATCH);
+          const response = await fetch("/api/eval/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ testCaseIds: chunk, config: base.config }),
+          });
+          const payload = (await response.json()) as EvalRun | { error?: string };
+          if (!response.ok) {
+            throw new Error(("error" in payload && payload.error) || "일괄 평가에 실패했습니다.");
+          }
+          const batch = payload as EvalRun;
+          mode = batch.mode;
+          collected.push(...batch.rows);
+          setAttempt({ ...base, mode, rows: [...collected] });
+          setProgress({ done: collected.length, total: testCaseIds.length });
         }
-        const batch = payload as EvalRun;
-        collected.push(...batch.rows);
-        setLiveRows([...collected]);
-        setProgress({ done: collected.length, total: testCaseIds.length });
+        // 모든 문항이 끝난 경우에만 완료 이력으로 저장합니다. 중간에 끊긴 결과는 이력에 남기지 않습니다.
+        if (collected.length > 0) {
+          const finished: EvalRun = {
+            runId: base.runId,
+            startedAt: base.startedAt,
+            durationMs: Date.now() - base.startedMs,
+            config: base.config,
+            mode: mode ?? (base.config.mode === "live" ? "live" : "mock"),
+            summary: summarize(collected),
+            byType: byType(collected),
+            rows: collected,
+            notes: [],
+          };
+          setSelectedRunId(null);
+          setHistory([finished, ...history].slice(0, 5));
+          setAttempt(null);
+        }
+      } catch (caught) {
+        // 미완료 결과는 attempt에만 남겨 두고 "다시 시도"로 남은 문항부터 이어 실행합니다.
+        setAttempt({ ...base, mode, rows: [...collected] });
+        setError(caught instanceof Error ? caught.message : "일괄 평가에 실패했습니다.");
+      } finally {
+        setRunning(false);
       }
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "일괄 평가에 실패했습니다.");
-    } finally {
-      if (collected.length > 0) {
-        const finished: EvalRun = {
-          runId: `run_${startedAt.replace(/[-:TZ.]/g, "").slice(0, 14)}`,
-          startedAt,
-          durationMs: Date.now() - startedMs,
-          config,
-          mode: config.mode === "live" ? "live" : "mock",
-          summary: summarize(collected),
-          byType: byType(collected),
-          rows: collected,
-          notes: [],
-        };
-        setSelectedRunId(null);
-        setHistory([finished, ...history].slice(0, 5));
-      }
-      setRunning(false);
-    }
-  }, [config, history, setHistory, testCaseIds]);
+    },
+    [attempt, config, history, running, setHistory, testCaseIds],
+  );
 
-  const summary = running ? (rows.length > 0 ? summarize(rows) : null) : activeRun?.summary ?? null;
+  const summary = useMemo(() => (rows.length > 0 ? summarize(rows) : null), [rows]);
   const breakdown = useMemo(() => byType(rows), [rows]);
+  const partialCount = partial?.rows.length ?? 0;
 
   const filteredRows = useMemo(
     () =>
@@ -153,7 +211,7 @@ export function EvalClient({
                 className="field"
                 value={config.promptVersion}
                 onChange={(event) =>
-                  setConfig((current) => ({ ...current, promptVersion: event.target.value as AskConfig["promptVersion"] }))
+                  updateConfig({ promptVersion: event.target.value as AskConfig["promptVersion"] })
                 }
                 disabled={running}
                 aria-label="프롬프트 버전"
@@ -167,7 +225,7 @@ export function EvalClient({
               <select
                 className="field"
                 value={config.mode}
-                onChange={(event) => setConfig((current) => ({ ...current, mode: event.target.value as AskConfig["mode"] }))}
+                onChange={(event) => updateConfig({ mode: event.target.value as AskConfig["mode"] })}
                 disabled={running}
                 aria-label="실행 모드"
               >
@@ -178,15 +236,17 @@ export function EvalClient({
                 </option>
               </select>
             </label>
-            <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={running}>
-              {running ? "실행 중" : "30문항 일괄 평가 실행"}
+            <button type="button" className="btn btn-primary" onClick={() => void run(false)} disabled={running}>
+              {running ? "실행 중" : partial ? "처음부터 다시 실행" : "30문항 일괄 평가 실행"}
             </button>
           </div>
         </div>
 
-        {running ? (
+        {running || partial ? (
           <div className="card-flat flex flex-wrap items-center gap-3 px-4 py-3">
-            <span className="badge badge-sky">실행 중</span>
+            <span className={`badge ${running ? "badge-sky" : "badge-partial"}`}>
+              {running ? "실행 중" : "중단됨"}
+            </span>
             <span className="tnum text-[12.5px] text-[#cbd5e1]">
               진행 {progress.done}/{progress.total}
             </span>
@@ -194,21 +254,33 @@ export function EvalClient({
               <div className="bar-fill" style={{ width: `${Math.round(progressRatio * 100)}%` }} />
             </div>
             <span className="text-[11.5px] text-[#7c8ba1]">
-              실패한 문항은 오류로 표시되고 나머지는 계속 실행됩니다
+              {running
+                ? "실패한 문항은 오류로 표시되고 나머지는 계속 실행됩니다"
+                : "완료되지 않은 실행은 이력에 저장하지 않습니다"}
             </span>
           </div>
         ) : null}
 
         {error ? (
-          <p className="rounded-lg border border-[rgba(248,113,113,0.35)] bg-[rgba(153,27,27,0.18)] px-3 py-2 text-[12.5px] text-[#fca5a5]">
-            {error}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[rgba(248,113,113,0.35)] bg-[rgba(153,27,27,0.18)] px-3 py-2">
+            <div className="min-w-0">
+              <p className="text-[12.5px] text-[#fca5a5]">{error}</p>
+              {partialCount > 0 ? (
+                <p className="mt-0.5 text-[11.5px] text-[#f0b4b4]">
+                  {partialCount}/{testCaseIds.length}문항까지 받았습니다. 완료되지 않은 실행은 이력에 저장하지 않았습니다.
+                </p>
+              ) : null}
+            </div>
+            <button type="button" className="btn btn-primary" onClick={() => void run(true)} disabled={running}>
+              다시 시도
+            </button>
+          </div>
         ) : null}
       </section>
 
       {summary ? (
         <>
-          <KpiCards summary={summary} delta={delta} />
+          <KpiCards summary={summary} delta={delta} mode={activeMode} />
 
           <section className="card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -241,7 +313,7 @@ export function EvalClient({
             </div>
           </section>
         </>
-      ) : (
+      ) : showingAttempt ? null : (
         <section className="card p-6 text-center">
           <p className="text-[13.5px] font-semibold text-[#e5e7eb]">아직 실행 기록이 없습니다</p>
           <p className="mt-1 text-[12.5px] text-[#8fa0b5]">
@@ -258,7 +330,7 @@ export function EvalClient({
                 key={filter.value}
                 type="button"
                 onClick={() => setVerdictFilter(filter.value)}
-                className={`pill h-[28px] text-[12px] ${verdictFilter === filter.value ? "pill-active" : ""}`}
+                className={`pill ${verdictFilter === filter.value ? "pill-active" : ""}`}
               >
                 {filter.label}
               </button>
@@ -283,6 +355,7 @@ export function EvalClient({
               <select
                 className="field"
                 value={activeRun?.runId ?? ""}
+                disabled={showingAttempt}
                 onChange={(event) => {
                   setSelectedRunId(event.target.value);
                   setExpanded({});

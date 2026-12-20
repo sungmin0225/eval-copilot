@@ -55,7 +55,9 @@ export const RETRIEVAL = {
 export const LIMITS = {
   maxQuestionLength: 300,
   maxAnswerLength: 1200,
-  requestsPerMinute: 10,
+  // 한도는 라우트별 버킷(코파일럿/평가/비교)에 따로 적용됩니다. 30문항 평가는 5문항씩 6번 호출하므로
+  // 코파일럿 질문 몇 번 뒤에 평가를 이어 실행해도 끊기지 않도록 여유를 둡니다.
+  requestsPerMinute: 45,
   maxTestCasesPerRequest: 30,
   concurrency: 2,
   historyLimit: 5,

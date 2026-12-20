@@ -206,7 +206,7 @@ export function LabClient({
               <p className="section-label">문항별 비교</p>
               <button
                 type="button"
-                className={`pill h-[28px] text-[12px] ${changedOnly ? "pill-active" : ""}`}
+                className={`pill ${changedOnly ? "pill-active" : ""}`}
                 onClick={() => setChangedOnly((current) => !current)}
               >
                 판정이 바뀐 문항만

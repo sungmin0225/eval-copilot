@@ -27,7 +27,7 @@ interface CompareBody {
 export async function POST(request: Request) {
   const forwarded = request.headers.get("x-forwarded-for");
   const origin = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "anonymous";
-  if (!allowRequest(origin)) {
+  if (!allowRequest(`compare:${origin}`)) {
     return NextResponse.json({ error: "요청이 너무 잦습니다. 잠시 후 다시 시도해 주세요." }, { status: 429 });
   }
 
